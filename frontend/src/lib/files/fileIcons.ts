@@ -127,7 +127,7 @@ export function fileIcon(f: { name: string; mime?: string | null }): FileIcon {
   const named = BY_NAME[lower];
   if (named) return named;
   const dot = lower.lastIndexOf('.');
-  const ext = dot >= 0 ? lower.slice(dot + 1) : '';
+  const ext = lower.endsWith('.tsvg.zip') ? 'tsvgz' : dot >= 0 ? lower.slice(dot + 1) : ''; // a TSVG package, not a plain zip
   if (ext && BY_EXT[ext]) return BY_EXT[ext];
   const kind = infoOf({ name: f.name, mime: f.mime ?? '' }).kind;
   return BY_KIND[kind] ?? { icon: File, tone: T.other };

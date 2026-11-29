@@ -1,7 +1,7 @@
 /**
  * A TSVG VECTOR VIDEO ATTACHMENT PLAYS IN THE THREAD (docs/plan/agents.html §I).
  *
- * An agent uploads a .tsvgz package; the thread's card shows a still frame and its
+ * An agent uploads a .tsvg.zip package; the thread's card shows a still frame and its
  * length, and the viewer plays it with the TSVG engine's own controls and options —
  * inside a sandboxed frame (allow-scripts only, srcdoc, opaque origin), so the
  * document can never reach the app or its session. The engine is @panth977/tsvg,
@@ -40,7 +40,7 @@ const brightness = (f: Frame) =>
     return sum / (data.length / 4);
   });
 
-test('an agent attaches a .tsvgz; the card shows a frame and the viewer plays it, sandboxed', async ({
+test('an agent attaches a .tsvg.zip; the card shows a frame and the viewer plays it, sandboxed', async ({
   page,
 }) => {
   const ada = await newPerson('Ada', 'Lovelace');
@@ -71,7 +71,7 @@ test('an agent attaches a .tsvgz; the card shows a frame and the viewer plays it
     return json;
   };
   const up = await api(`/v1/tickets/${t.key}/files`, {
-    name: 'hello.tsvgz',
+    name: 'hello.tsvg.zip',
     content_base64: PACKAGE.toString('base64'),
   });
   expect(up.kind).toBe('tsvg');
@@ -105,8 +105,8 @@ test('an agent attaches a .tsvgz; the card shows a frame and the viewer plays it
   await page.screenshot({ path: test.info().outputPath('tsvg-card.png') });
 
   // ── the viewer: the full player ──
-  await msg.getByRole('button', { name: 'Open hello.tsvgz' }).click();
-  const viewer = page.getByRole('dialog', { name: 'Viewing hello.tsvgz' });
+  await msg.getByRole('button', { name: 'Open hello.tsvg.zip' }).click();
+  const viewer = page.getByRole('dialog', { name: 'Viewing hello.tsvg.zip' });
   await expect(viewer.locator('iframe[data-tsvg-frame="player"]')).toHaveAttribute(
     'sandbox',
     'allow-scripts',
