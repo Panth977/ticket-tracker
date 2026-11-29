@@ -15,7 +15,7 @@ import { z } from 'zod';
 export const FILE_KINDS = [
   'image',
   'video',
-  /** TSVG vector video: `.tsvg` (XML) or a `.tsvgz` package (zip: main.tsvg + its assets). */
+  /** TSVG vector video: `.tsvg` (XML) or a `.tsvg.zip` package (zip: main.tsvg + its assets; `.tsvgz` before TSVG 0.11). */
   'tsvg',
   'audio',
   'markdown',
@@ -232,6 +232,9 @@ export function fileExtension(name: string): string {
 
 const baseName = (name: string) => (name.split(/[\\/]/).pop() ?? name).toLowerCase();
 
+/** A TSVG package: 'intro.tsvg.zip' (TSVG 0.11+) or the older 'intro.tsvgz'. */
+export const isTsvgPackageName = (name: string): boolean => /\.(tsvg\.zip|tsvgz)$/.test(baseName(name));
+
 /** mime without parameters, lower-cased: 'text/markdown; charset=utf-8' → 'text/markdown'. */
 export const normalizeMime = (mime: string | null | undefined): string =>
   (mime ?? '').split(';')[0]!.trim().toLowerCase();
@@ -256,6 +259,7 @@ const GENERIC_MIMES = new Set([
 
 /** The mime an extension implies, for uploads that came without one (MCP upload_file { name, text }). */
 export function mimeForName(name: string): string {
+  if (isTsvgPackageName(name)) return 'application/tsvg+zip';
   const ext = fileExtension(name);
   const byExt: Record<string, string> = {
     png: 'image/png',
@@ -319,7 +323,7 @@ export function fileInfo(mimeIn: string | null | undefined, name: string): FileI
   // Extension first for the document kinds agents produce (their mime is often generic or wrong).
   if (MARKDOWN_EXT.has(ext)) return out('markdown', 'markdown');
   if (HTML_EXT.has(ext)) return out('html', 'html');
-  if (TSVG_EXT.has(ext)) return out('tsvg');
+  if (TSVG_EXT.has(ext) || isTsvgPackageName(name)) return out('tsvg');
   if (ext === 'pdf') return out('pdf');
   if (CSV_EXT.has(ext)) return out('csv', 'csv');
   if (JSON_EXT.has(ext)) return out('json', 'json');

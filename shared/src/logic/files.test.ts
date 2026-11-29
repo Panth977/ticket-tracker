@@ -40,6 +40,8 @@ describe('fileKind', () => {
     ['application/x-sh', 'run', 'code'],
     ['application/zip', 'bundle.zip', 'other'],
     ['application/zip', 'intro.tsvgz', 'tsvg'],
+    ['application/zip', 'intro.tsvg.zip', 'tsvg'],
+    ['application/octet-stream', 'Intro.TSVG.ZIP', 'tsvg'],
     ['application/octet-stream', 'intro.TSVGZ', 'tsvg'],
     ['application/xml', 'intro.tsvg', 'tsvg'],
     ['application/tsvg+zip', 'intro', 'tsvg'],
@@ -75,6 +77,7 @@ describe('fileKind', () => {
       mime: 'application/tsvg+xml',
     });
     expect(fileInfo('application/octet-stream', 'intro.tsvgz').mime).toBe('application/tsvg+zip');
+    expect(fileInfo('application/octet-stream', 'intro.tsvg.zip').mime).toBe('application/tsvg+zip');
     expect(fileInfo('application/octet-stream', 'x.bin').mime).toBe('application/octet-stream');
   });
 
