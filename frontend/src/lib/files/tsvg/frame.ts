@@ -26,8 +26,8 @@
 
 /** The TSVG engine this app plays with: one place to upgrade. */
 export const TSVG_ENGINE = {
-  version: '0.10.0',
-  sri: 'sha384-xxMXBuucuZFHW1N4txgllKD3LKCizJQMFWdRGbbMc044z5WpkuNM6MoHS9oo0b1q',
+  version: '0.11.0',
+  sri: 'sha384-5hlHTJQA+DZjfgbhYBdlD4LPS+vT3niUJS6qY8lmBeJV19PI+bYHwFsguDI1+QQn',
 } as const;
 /** The classic script (window.TSVG, TSVGZip, TSVGPlayer). CSP matches its path; `?raw` is ignored there. */
 const ENGINE_PATH = `https://esm.sh/jsr/@panth977/tsvg@${TSVG_ENGINE.version}/dist/tsvg.js`;
