@@ -22,12 +22,16 @@
  * The page hands the frame the file's bytes by postMessage (frame → 'tsvg:ready',
  * page → 'tsvg:load' { bytes }); the frame answers 'tsvg:loaded' { duration } or
  * 'tsvg:error' { message }, and forwards Escape so the viewer can still close.
+ *
+ * A poster frame also answers 'tsvg:poster' { src }: its still as a WebP data URL,
+ * drawn once its pictures have loaded. The card shows that image and drops the frame,
+ * so a thread full of videos keeps no players running (FilePreview caches it).
  */
 
 /** The TSVG engine this app plays with: one place to upgrade. */
 export const TSVG_ENGINE = {
-  version: '0.12.2',
-  sri: 'sha384-aMPCX963abcUB4akG2CuL/rNpduePXru8khp4sru+hO77LQWmU4B6Wf7QETw/Z1z',
+  version: '0.13.0',
+  sri: 'sha384-drGY5G6DVqI9xbhMNcl066Gbibmn+RFSbfS3LGm4Y4/HNVXP27RqdnKvz8MMnFwq',
 } as const;
 /** The classic script (window.TSVG, TSVGZip, TSVGPlayer). CSP matches its path; `?raw` is ignored there. */
 const ENGINE_PATH = `https://esm.sh/jsr/@panth977/tsvg@${TSVG_ENGINE.version}/dist/tsvg.js`;
@@ -40,6 +44,7 @@ const CSP =
 export type FrameMessage =
   | { type: 'tsvg:ready' }
   | { type: 'tsvg:loaded'; duration: number }
+  | { type: 'tsvg:poster'; src: string }
   | { type: 'tsvg:error'; message: string }
   | { type: 'tsvg:escape' };
 
@@ -53,6 +58,8 @@ function boot(poster: boolean) {
       o: { files: Record<string, string>; base: string; controls?: boolean },
     ) => {
       el: HTMLElement;
+      canvas: HTMLCanvasElement;
+      images: Record<string, unknown>;
       doc: { duration: number };
       load(xml: string): Promise<{ duration: number }>;
       loadPackage(b: Uint8Array): Promise<{ duration: number }>;
@@ -70,13 +77,43 @@ function boot(poster: boolean) {
       if (!w.TSVGPlayer) throw new Error('the TSVG player did not load (are you offline?)');
       const bytes = new Uint8Array(d.bytes);
       // A bare .tsvg's relative files resolve here — and the CSP refuses them.
-      const p = new w.TSVGPlayer(host, { files: {}, base: 'https://tsvg.invalid/', controls: !poster });
+      const p = new w.TSVGPlayer(host, {
+        files: {},
+        base: 'https://tsvg.invalid/',
+        controls: !poster,
+      });
       const doc = w.TSVGZip.isZip(bytes)
         ? await p.loadPackage(bytes)
         : await p.load(new TextDecoder().decode(bytes));
-      if (poster) p.seek(Math.min(doc.duration * 0.25, 3));
+      const at = Math.min(doc.duration * 0.25, 3);
+      if (poster) p.seek(at);
       else p.el.focus();
       say({ type: 'tsvg:loaded', duration: doc.duration });
+      if (poster) {
+        // the still, once its pictures are in (at most 3 s), as an image the card can keep
+        const pending = Object.values(p.images).filter(
+          (i): i is HTMLImageElement => i instanceof HTMLImageElement && !i.complete,
+        );
+        await Promise.race([
+          Promise.all(
+            pending.map(
+              (i) =>
+                new Promise((r) => {
+                  i.addEventListener('load', r, { once: true });
+                  i.addEventListener('error', r, { once: true });
+                }),
+            ),
+          ),
+          new Promise((r) => setTimeout(r, 3000)),
+        ]);
+        p.seek(at);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        try {
+          say({ type: 'tsvg:poster', src: p.canvas.toDataURL('image/webp', 0.82) });
+        } catch {
+          /* the card keeps the live frame */
+        }
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       host.innerHTML = '<div class="err"></div>';

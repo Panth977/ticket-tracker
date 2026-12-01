@@ -26,6 +26,7 @@
   import { fileIcon } from './fileIcons';
   import { fileBytes, fileText, fileUrl } from './source';
   import TsvgFrame from './tsvg/TsvgFrame.svelte';
+  import { keepPoster, posterOf } from './tsvg/posters';
   import type { ViewerFile } from './types';
 
   interface Props {
@@ -58,6 +59,10 @@
   let failed = $state(false);
   let duration = $state<number | null>(null);
   let bytes = $state<ArrayBuffer | null>(null);
+  /** A TSVG card's still, once drawn: the card shows it and drops the live frame. */
+  const cachedPoster = $derived(kind === 'tsvg' ? posterOf(file) : null);
+  let posterSrc = $state<string | null>(null);
+  const still = $derived(posterSrc ?? cachedPoster?.src ?? null);
   /**
    * bucket.html §E: a bucket file is a REFERENCE — the door resolves it to the
    * node's current version. When it no longer can (the file was deleted, or
@@ -80,7 +85,7 @@
     if ((k === 'image' || k === 'pdf' || k === 'video') && f.thumbPath) {
       void fileUrl(f.thumbPath).then((u) => alive && (thumb = u));
     }
-    if (k === 'tsvg' && f.size <= CARD_TSVG_BYTES) {
+    if (k === 'tsvg' && f.size <= CARD_TSVG_BYTES && !posterOf(f)) {
       fileBytes(f)
         .then((b) => alive && (bytes = b))
         .catch(() => alive && (failed = true));
@@ -137,7 +142,9 @@
     >
   {/if}
 {:else if kind === 'tsvg' && !failed}
-  {#if bytes}
+  {#if still}
+    <img src={still} alt="" class="size-full bg-black object-contain" data-tsvg-poster />
+  {:else if bytes}
     <TsvgFrame
       {bytes}
       poster
@@ -145,6 +152,11 @@
       class="pointer-events-none size-full"
       onloaded={(d) => (duration = d)}
       onerror={() => (failed = true)}
+      onposter={(src) => {
+        if (duration != null) keepPoster(file, src, duration);
+        posterSrc = src;
+        bytes = null;
+      }}
     />
   {:else}
     <span class="block size-full bg-neutral-900"></span>
@@ -154,10 +166,10 @@
       ><Play size={18} /></span
     >
   </span>
-  {#if duration}
+  {#if duration ?? cachedPoster?.duration}
     <span
       class="absolute right-1.5 bottom-1.5 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-white"
-      >{formatDuration(duration)}</span
+      >{formatDuration((duration ?? cachedPoster?.duration)!)}</span
     >
   {/if}
 {:else if kind === 'html' && text != null}
