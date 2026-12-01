@@ -22,8 +22,22 @@
     /** The video loaded (its length in seconds). */
     onloaded?: (duration: number) => void;
     onerror?: (message: string) => void;
+    /** Poster mode: the still as an image (a WebP data URL), once drawn. */
+    onposter?: (src: string) => void;
   }
-  let { bytes, title, poster = false, class: cls = '', onloaded, onerror }: Props = $props();
+  let {
+    bytes,
+    title,
+    poster = false,
+    class: cls = '',
+    onloaded,
+    onerror,
+    onposter,
+  }: Props = $props();
+
+  /** Only a modest raster image is accepted back from the frame. */
+  const POSTER_URL = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/;
+  const POSTER_MAX = 1_500_000;
 
   let frame = $state<HTMLIFrameElement | null>(null);
   const srcdoc = $derived(tsvgFrameHtml(poster));
@@ -40,6 +54,14 @@
         f.contentWindow?.postMessage({ type: 'tsvg:load', bytes: b.slice(0) }, '*');
       else if (m?.type === 'tsvg:loaded') onloaded?.(m.duration);
       else if (m?.type === 'tsvg:error') onerror?.(m.message);
+      else if (
+        m?.type === 'tsvg:poster' &&
+        poster &&
+        typeof m.src === 'string' &&
+        m.src.length <= POSTER_MAX &&
+        POSTER_URL.test(m.src)
+      )
+        onposter?.(m.src);
       else if (m?.type === 'tsvg:escape')
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     };

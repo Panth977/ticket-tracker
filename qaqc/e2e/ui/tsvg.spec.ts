@@ -92,17 +92,48 @@ test('an agent attaches a .tsvg.zip; the card shows a frame and the viewer plays
     .getByRole('article', { name: 'Message from Director' });
   await expect(msg).toBeVisible();
 
-  // ── the card: a still frame from the sandboxed player, and the length ──
+  // ── the card: a still frame drawn by the sandboxed player, then kept as an image ──
   const card = msg.locator('[data-kind="tsvg"]');
   await expect(card).toBeVisible();
-  const posterEl = card.locator('iframe[data-tsvg-frame="poster"]');
-  await expect(posterEl).toHaveAttribute('sandbox', 'allow-scripts');
+  // The still is drawn in a poster frame (allow-scripts only, no controls), which hands it back
+  // as a WebP and goes away: a thread full of videos keeps no players running.
+  const still = card.locator('img[data-tsvg-poster]');
+  await expect(still).toHaveAttribute('src', /^data:image\/webp;base64,/);
+  await expect(card.locator('iframe[data-tsvg-frame="poster"]')).toHaveCount(0);
   await expect(card).toContainText('0:06');
-  const poster = await frameOf(page, '[data-kind="tsvg"] iframe[data-tsvg-frame="poster"]');
-  await expect(poster.locator('canvas.main')).toBeVisible();
-  await expect(poster.locator('[data-a="play"]')).toHaveCount(0); // poster mode: frames only, no controls
-  await expect.poll(() => brightness(poster)).toBeGreaterThan(5);
+  const stillBrightness = () =>
+    still.evaluate((el) => {
+      // qaqc type-checks without the DOM lib: what this needs of the page.
+      const img = el as unknown as { naturalWidth: number; naturalHeight: number };
+      const d = globalThis as unknown as {
+        document: {
+          createElement(k: 'canvas'): {
+            width: number;
+            height: number;
+            getContext(k: '2d'): {
+              drawImage(i: unknown, x: number, y: number): void;
+              getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+            };
+          };
+        };
+      };
+      const c = d.document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const x = c.getContext('2d');
+      x.drawImage(img, 0, 0);
+      const { data } = x.getImageData(0, 0, c.width, c.height);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) sum += (data[i]! + data[i + 1]! + data[i + 2]!) / 3;
+      return sum / (data.length / 4);
+    });
+  await expect.poll(stillBrightness).toBeGreaterThan(5);
   await page.screenshot({ path: test.info().outputPath('tsvg-card.png') });
+
+  // A reload keeps the still (sessionStorage): no frame is started for it again.
+  await page.reload();
+  await expect(card.locator('img[data-tsvg-poster]')).toBeVisible();
+  await expect(card.locator('iframe[data-tsvg-frame="poster"]')).toHaveCount(0);
 
   // ── the viewer: the full player ──
   await msg.getByRole('button', { name: 'Open hello.tsvg.zip' }).click();
